@@ -1,175 +1,89 @@
-# SEC EDGAR NLP Signal
-### Loughran-McDonald Sentiment · TF-IDF Text Change · 10-K MD&A → Cross-Sectional Alpha
+# SEC EDGAR 10-K NLP Signals
 
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![No API Key Required](https://img.shields.io/badge/EDGAR-No%20API%20Key-green)](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
+A research pipeline for extracting MD&A text, computing interpretable filing-language features, attaching forward returns, evaluating cross-sectional information coefficients, and testing a long-short composite signal.
 
----
+The repository now includes the unpacked package and tests, a deterministic offline mode, Windows-safe console output, CI, and explicit result artifacts.
 
-## What This Is
+## Verified offline result
 
-Turns SEC 10-K MD&A sections into cross-sectional equity return signals.
+`python run_nlp.py --offline` creates 50 synthetic filings for 10 tickers across five filing years. Forty observations have usable forward returns. On that deterministic demonstration panel:
 
-Zero external dependencies beyond `requests` and `beautifulsoup4` — the SEC's
-official `data.sec.gov` REST API is fully free with no registration or API key.
-The Loughran-McDonald word lists are embedded directly in the code.
+- composite 21-day long-short Sharpe: 0.146
+- annualized return: 0.96%
+- annualized volatility: 6.57%
+- maximum drawdown: -6.66%
+- hit rate: 50%
+- evaluated filing periods: 4
 
-This is the type of project Acadian explicitly describes in their job postings:
-*"explore new datasets, apply sophisticated statistical techniques, and write
-code to develop signals for predicting equity returns."* NLP on 10-K filings is
-one of the most well-studied alternative data signals in quantitative equity.
+The strongest exploratory coefficient was 63-day uncertainty IC of -0.285 (t = -2.815, unadjusted p = 0.067), but only four cross-sections were available. This is **not robust evidence of significance** and no multiple-testing correction is claimed.
 
----
+All committed figures and tables are in [`results/`](results/README.md). They are synthetic software-validation outputs, not findings from actual SEC filings or market prices.
+
+## Run it
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+pip install -e .
+pytest -q
+python run_nlp.py --offline
+```
+
+For an authorized live request:
+
+```bash
+python run_nlp.py --tickers AAPL MSFT GOOGL AMZN META --years 5
+```
+
+Respect the SEC fair-access policy and identify your requests appropriately.
 
 ## Signals
 
-All computed from the **MD&A section (Item 7)** of annual 10-K filings.
+- Loughran-McDonald positive/negative tone
+- uncertainty and litigiousness
+- modal hedging language
+- Fog readability index
+- TF-IDF text change between consecutive filings
 
-| Signal | Formula | Direction | Reference |
-|--------|---------|-----------|-----------|
-| **Tone** | (positive − negative) / total_words | − (contrarian) | Tetlock (2007), LM (2011) |
-| **Uncertainty** | uncertain_words / total_words | − | Jiang et al. (2019) |
-| **Fog Index** | 0.4 × (words/sentence + 100×complex/words) | − | Lo et al. (2017) |
-| **Text Change** | 1 − cosine_sim(MD&A_t, MD&A_{t-1}) | − | Li (2008) |
-| **Litigiousness** | legal_words / total_words | − | LM (2011) |
-| **Modal Hedge** | weak_modal / (weak + strong) | − | LM (2011) |
+## Real-data upgrade assessment
 
-**Direction** = expected sign of IC vs forward returns (negative = more of this signal → lower returns).
+**Status: WRDS/CRSP adapter and acceptance-time fields are implemented; live historical results are pending login.**
 
-Word lists: Loughran-McDonald (2011) finance-domain dictionaries, embedded in `sentiment.py`.
-Full lists (~3,000 words): https://sraf.nd.edu/loughranmcdonald-master-dictionary/
+- Keep SEC accession numbers and acceptance timestamps as the point-in-time event keys; do not use later filing dates when the document became available earlier or later intraday.
+- `src/nlp/wrds_data.py` now maps SEC CIKs through primary CRSP/Compustat links and builds wealth indices from `RET` plus `DLRET`. Forward returns begin on the first trading session strictly after the filing date when only daily timestamps are available.
+- Replace the compact bundled vocabulary with a versioned full Loughran-McDonald dictionary and preserve the exact dictionary hash in each run manifest.
+- Licensed news can serve as a pre-filing information control, novelty benchmark, or competing signal. It must be timestamped and frozen before examining forward returns.
+- Options data can support a separate post-filing implied-volatility event study, but it is not required for the equity NLP signal and should not be mixed into the primary specification after outcomes are known.
 
----
+The EDGAR/yfinance path remains for convenience, while `--wrds` selects the research-grade return adapter. Licensed-news and options controls remain separate extensions. A real-data result must use an untouched holdout, multiple-testing correction, transaction costs, minimum cross-sectional breadth, and provider-compliant artifact storage.
 
-## Data Pipeline
-
-```
-SEC EDGAR (free, no API key)
-data.sec.gov/submissions/{CIK}.json  →  filing history
-↓
-10-K HTML from EDGAR archives
-↓
-BeautifulSoup HTML cleaning
-↓
-Regex MD&A extraction (Item 7 boundaries)
-↓
-Loughran-McDonald sentiment signals
-TF-IDF cosine YoY text change
-Gunning Fog readability index
-↓
-Cross-sectional z-score at each filing date
-↓
-IC (Spearman) vs forward returns (yfinance)
-↓
-Long-short backtest: top vs bottom quintile
-```
-
----
-
-## Repository Structure
-
-```
-sec-edgar-nlp/
-├── run_nlp.py                ← CLI entry point
-├── src/nlp/
-│   ├── edgar.py              ← EDGAR API fetcher (zero API key)
-│   │                            ticker→CIK, filing index, MD&A extraction
-│   ├── sentiment.py          ← Loughran-McDonald signals + TF-IDF text change
-│   ├── features.py           ← Signal panel construction + z-scoring
-│   ├── signal.py             ← IC analysis, composite signal, L/S backtest
-│   └── charts.py             ← 6 publication-quality figures
-└── tests/
-    └── test_nlp.py           ← 21 tests, no internet required
-```
-
----
-
-## Setup & Usage
+### Credentialed setup
 
 ```bash
-pip install -r requirements.txt
-
-# Live run — downloads 10-Ks from EDGAR + returns from yfinance
-python run_nlp.py --tickers AAPL MSFT GOOGL AMZN META NVDA JPM JNJ XOM KO
-
-# Offline demo — no internet, no API key (synthetic data)
-python run_nlp.py --offline
-
-# Sector-focused universe, 7 years
-python run_nlp.py --tickers XOM CVX COP SLB EOG --years 7
-
-# Energy sector deep-dive
-python run_nlp.py --tickers XOM CVX COP SLB EOG
+pip install -r requirements-live.txt
+python scripts/check_wrds_access.py
 ```
 
-**Tests (no API keys, no internet):**
+The dry run lists candidate legacy and migrated WRDS table profiles without connecting. At the PC, run:
+
 ```bash
-python tests/test_nlp.py    # 21 passed | 0 failed
+python scripts/check_wrds_access.py --live
 ```
 
----
+Then select the profile reported as available:
 
-## Outputs
-
-```
-outputs/
-├── figures/
-│   ├── fig1_signal_distributions.png   ← histogram of each NLP signal
-│   ├── fig2_ic_bar.png                 ← mean IC at 21d and 63d, with significance
-│   ├── fig3_ic_time_series.png         ← rolling IC of composite over time
-│   ├── fig4_signal_scatter.png         ← signal vs forward return scatter
-│   ├── fig5_longshort_backtest.png     ← L/S equity curve + period returns
-│   └── fig6_signal_heatmap.png         ← signal values across tickers × years
-└── tables/
-    ├── signals_raw.csv          ← raw NLP signals per filing
-    ├── ic_summary.csv           ← IC mean, t-stat, ICIR, hit rate by signal×horizon
-    ├── backtest.csv             ← long-short returns per period
-    └── backtest_metrics.csv     ← Sharpe, MDD, hit rate summary
+```bash
+python run_nlp.py --tickers AAPL MSFT GOOGL AMZN META NVDA JPM JNJ XOM KO --years 10 --wrds --wrds-profile legacy
 ```
 
----
+Restricted WRDS rows and cached filing text stay outside Git; only aggregate, provider-compliant diagnostics may be published.
 
-## IC Results (Offline/Synthetic — directional only)
+## Limitations
 
-On synthetic data, **uncertainty** shows the strongest IC at the 63d horizon
-(IC = −0.28, t = −2.82, significant at p < 0.10) — consistent with the
-academic literature showing that hedged, uncertain management language
-predicts underperformance.
-
-On real EDGAR data, expect IC magnitudes of 0.02–0.05 per signal (consistent
-with Loughran & McDonald 2011). Composite signal ICIR > 0.30 is considered
-commercially viable for an annual-rebalance long/short.
-
----
-
-## Key Implementation Notes
-
-**Why not VADER or BERT?**
-VADER classifies "liability" as mildly negative — it's neutral in finance.
-BERT requires a GPU and 400MB download. The Loughran-McDonald lists are
-finance-specific, fast, and fully auditable. FinBERT is a natural extension
-for production (see `requirements.txt` optional).
-
-**MD&A extraction reliability**
-Regex-based Item 7 boundary detection works on ~85% of modern EDGAR filings.
-Older filings (pre-2000) and some HTML formats fall back to the full document
-first 15,000 characters. For production, use the SEC's inline XBRL tagging
-(available from 2019 onwards) which explicitly marks each section.
-
-**Survivorship bias**
-The default ticker list reflects current S&P 500 companies. For a production
-signal, use point-in-time constituent membership from a data vendor.
-
----
-
-## References
-
-| Reference | Signal |
-|-----------|--------|
-| Tetlock (2007) — *Giving Content to Investor Sentiment* | Tone |
-| Loughran & McDonald (2011) — *When Is a Liability Not a Liability?* | All word lists |
-| Li (2008) — *Annual Report Readability and Earnings Persistence* | Text change, Fog |
-| Lo, Ramos & Rogo (2017) — *Readability of 10-K Reports and Stock Returns* | Fog index |
-| Jiang et al. (2019) — *Textual Uncertainty and Stock Returns* | Uncertainty |
-| Gunning (1952) — *The Fog Index* | Readability metric |
+- The bundled Loughran-McDonald vocabulary is compact, not the full official dictionary.
+- MD&A extraction is heuristic and should be validated filing by filing.
+- Annual filing panels have low statistical power.
+- Live results depend on point-in-time filing availability and price alignment.
+- This is research software, not investment advice.
