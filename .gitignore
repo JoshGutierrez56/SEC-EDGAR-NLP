@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 data/cache/
 data/raw/
+data/private/
 outputs/figures/
 outputs/tables/
 .DS_Store

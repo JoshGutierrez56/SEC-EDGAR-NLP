@@ -119,7 +119,21 @@ def main(args: argparse.Namespace) -> None:
     print("└───────────────────────────────────────────────────────────\n")
 
     # ── 3. Attach forward returns ─────────────────────────────────────
-    if not args.offline:
+    if args.wrds and args.offline:
+        raise SystemExit("Choose either --offline or --wrds")
+
+    if args.wrds:
+        logger.info("Loading bounded CRSP total returns through WRDS...")
+        from nlp.wrds_data import SECWRDSRequest, fetch_price_index
+        cik_to_ticker = {
+            str(row["cik"]).zfill(10): str(row["ticker"]).upper()
+            for row in all_filings if row.get("cik")
+        }
+        start = (pd.to_datetime(panel_raw["filing_date"]).min() - pd.Timedelta(days=10)).date()
+        end = (pd.to_datetime(panel_raw["filing_date"]).max() + pd.Timedelta(days=120)).date()
+        request = SECWRDSRequest.create(cik_to_ticker, start, end, args.wrds_profile)
+        prices = fetch_price_index(request)
+    elif not args.offline:
         logger.info("Downloading prices from yfinance...")
         try:
             import yfinance as yf
@@ -262,4 +276,8 @@ if __name__ == "__main__":
                    help="Min MD&A word count to include a filing")
     p.add_argument("--offline",   action="store_true",
                    help="Use synthetic data — no internet required")
+    p.add_argument("--wrds", action="store_true",
+                   help="Use point-in-time CIK links and CRSP total returns")
+    p.add_argument("--wrds-profile", choices=["legacy", "annual", "quarterly"],
+                   default="legacy")
     main(p.parse_args())

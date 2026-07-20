@@ -84,6 +84,10 @@ def build_signal_panel(
             "ticker":       f["ticker"],
             "filing_date":  pd.to_datetime(f["filing_date"]),
             "period":       f.get("period", ""),
+            "cik":          str(f.get("cik", "")).zfill(10),
+            "acceptance_datetime": pd.to_datetime(
+                f.get("acceptance_datetime"), errors="coerce", utc=True
+            ),
             "mda_chars":    f.get("mda_chars", len(text)),
             **sigs,
         }
@@ -185,10 +189,11 @@ def attach_forward_returns(
         if ticker not in prices.columns:
             continue
 
-        price_idx = prices.index.get_indexer([date], method="ffill")
-        if price_idx[0] < 0:
+        normalized_index = pd.DatetimeIndex(prices.index).tz_localize(None)
+        release_date = pd.Timestamp(date).tz_localize(None).normalize()
+        t0 = int(normalized_index.searchsorted(release_date, side="right"))
+        if t0 >= len(prices):
             continue
-        t0 = price_idx[0]
 
         for h in horizons:
             t1 = t0 + h

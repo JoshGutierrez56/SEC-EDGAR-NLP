@@ -128,9 +128,13 @@ def get_10k_filings(
     dates    = recent.get("filingDate", [])
     periods  = recent.get("reportDate", [])
     accesses = recent.get("accessionNumber", [])
+    accepted = recent.get("acceptanceDateTime", [None] * len(forms))
+    primary_documents = recent.get("primaryDocument", [None] * len(forms))
 
     results = []
-    for form, date, period, acc in zip(forms, dates, periods, accesses):
+    for form, date, period, acc, acceptance, primary_document in zip(
+        forms, dates, periods, accesses, accepted, primary_documents
+    ):
         if form in ("10-K", "10-K405", "10-KSB", "10-KT"):
             results.append({
                 "form_type":       form,
@@ -138,6 +142,8 @@ def get_10k_filings(
                 "period_of_report": period,
                 "accession_no":    acc,
                 "cik":             cik_pad,
+                "acceptance_datetime": acceptance,
+                "primary_document": primary_document,
             })
         if len(results) >= max_count:
             break
@@ -323,6 +329,7 @@ def fetch_mda_for_ticker(
             "filing_date":  filing["filing_date"],
             "period":       filing["period_of_report"],
             "accession_no": acc,
+            "acceptance_datetime": filing.get("acceptance_datetime"),
             "mda_text":     mda,
             "mda_chars":    len(mda),
         })
