@@ -1,0 +1,13 @@
+signal,horizon,IC_mean,IC_std,t_stat,p_value,ICIR,hit_rate,n_periods,significant
+tone,21,0.31818,0.40835,1.558,0.217,0.779,0.75,4,False
+tone,63,0.34242,0.35716,1.917,0.151,0.959,0.75,4,False
+uncertainty,21,-0.27879,0.51592,-1.081,0.3589,-0.54,0.25,4,False
+uncertainty,63,-0.28485,0.20234,-2.815,0.067,-1.408,0.25,4,True
+fog_index,21,0.34545,0.40505,1.706,0.1866,0.853,0.75,4,False
+fog_index,63,0.26667,0.29234,1.824,0.1656,0.912,0.75,4,False
+text_change,21,-0.04242,0.2408,-0.352,0.7479,-0.176,0.5,4,False
+text_change,63,-0.16667,0.3697,-0.902,0.4337,-0.451,0.5,4,False
+litigiousness,21,,,,,,0.0,4,False
+litigiousness,63,,,,,,0.0,4,False
+modal_hedge,21,,,,,,0.0,4,False
+modal_hedge,63,,,,,,0.0,4,False

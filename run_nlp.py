@@ -54,7 +54,16 @@ DEFAULT_TICKERS = [
 ]
 
 
+def _configure_console() -> None:
+    """Use UTF-8 when the host console supports stream reconfiguration."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(args: argparse.Namespace) -> None:
+    _configure_console()
     sys.path.insert(0, "src")
     from nlp.edgar    import fetch_mda_for_ticker
     from nlp.features import build_signal_panel, cross_section_zscore, attach_forward_returns
