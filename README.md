@@ -47,6 +47,18 @@ Respect the SEC fair-access policy and identify your requests appropriately.
 - Fog readability index
 - TF-IDF text change between consecutive filings
 
+## Real-data upgrade assessment
+
+**Status: feasible with moderate integration work. The EDGAR leg already works; the return and security-master legs need research-grade data adapters.**
+
+- Keep SEC accession numbers and acceptance timestamps as the point-in-time event keys; do not use later filing dates when the document became available earlier or later intraday.
+- Replace yfinance returns with WRDS CRSP total returns, including delisting returns, and use the CRSP/Compustat link plus dated name history for identifier resolution and point-in-time characteristics.
+- Replace the compact bundled vocabulary with a versioned full Loughran-McDonald dictionary and preserve the exact dictionary hash in each run manifest.
+- Licensed news can serve as a pre-filing information control, novelty benchmark, or competing signal. It must be timestamped and frozen before examining forward returns.
+- Options data can support a separate post-filing implied-volatility event study, but it is not required for the equity NLP signal and should not be mixed into the primary specification after outcomes are known.
+
+The current code has a live SEC/yfinance path but no WRDS, licensed-news, or options adapter. A real-data result must use an untouched holdout, multiple-testing correction, transaction costs, minimum cross-sectional breadth, and provider-compliant artifact storage.
+
 ## Limitations
 
 - The bundled Loughran-McDonald vocabulary is compact, not the full official dictionary.
